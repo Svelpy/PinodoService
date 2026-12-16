@@ -11,7 +11,7 @@ from app.shared.errors.exceptions import AppException
 from app.shared.errors.codes import ErrorCode
 
 logger = get_logger(__name__)
-MAX_IMAGE_SIZE = 5 * 1024 * 1024  # 5 MB
+MAX_IMAGE_SIZE = 9 * 1024 * 1024  # 5 MB
 
 # Imágenes subidas antes de crear su registro (POST /imagenes/uploads).
 # La cuenta usa carpetas dinámicas: la carpeta (asset_folder) es independiente
