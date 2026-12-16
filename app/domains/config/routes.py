@@ -82,7 +82,7 @@ async def get_config_audit(
         "redes_sociales se envían como texto JSON y se reemplazan completos; "
         "envía {} para vaciarlos. logo y favicon son archivos de imagen: se "
         "suben a Cloudinary y reemplazan al anterior. No se admiten SVG ni "
-        "archivos de más de 5 MB. Para quitarlos, envía eliminar_logo o "
+        "archivos de más de 10 MB ni de más de 25 megapíxeles. Para quitarlos, envía eliminar_logo o "
         "eliminar_favicon en true. El modo mantenimiento no se edita aquí: "
         "usa PATCH /config/mantenimiento."
     ),

@@ -112,7 +112,7 @@ async def create_imagen(
         "de pendientes, y devuelve su url sin crear ningún registro. La url se "
         "envía después en POST /productos/, POST /producto-colores/ o POST "
         "/imagenes/, que la asocian a su color. Las que no se usen se consideran "
-        "huérfanas. No se admiten SVG ni archivos de más de 5 MB."
+        "huérfanas. No se admiten SVG ni archivos de más de 10 MB ni de más de 25 megapíxeles."
     ),
     responses=_error_responses(400, 401, 403, 422, 500),
 )

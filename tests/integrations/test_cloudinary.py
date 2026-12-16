@@ -101,3 +101,57 @@ async def test_confirm_sin_imagenes_no_llama_a_cloudinary() -> None:
         await CloudinaryService.confirm_pending_uploads({}, _settings())
 
     explicit.assert_not_called()
+
+
+def _imagen(width: int, height: int, fmt: str = "JPEG") -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", (width, height), "white").save(buffer, format=fmt)
+    return buffer.getvalue()
+
+
+def test_acepta_imagen_dentro_de_los_limites() -> None:
+    CloudinaryService._validate_image_content(_imagen(6000, 4000))  # 24 MP
+
+
+def test_rechaza_imagen_de_mas_de_25_megapixeles() -> None:
+    from app.shared.errors.exceptions import AppException
+
+    with pytest.raises(AppException) as exc:
+        CloudinaryService._validate_image_content(_imagen(7008, 4672))  # 32,7 MP
+    assert "32.7 megapíxeles" in str(exc.value.message)
+
+
+def test_rechaza_imagen_de_mas_de_10_mb() -> None:
+    from app.shared.errors.exceptions import AppException
+
+    with pytest.raises(AppException) as exc:
+        CloudinaryService._validate_image_content(b"0" * (10 * 1024 * 1024 + 1))
+    assert "10 MB" in str(exc.value.message)
+
+
+def test_rechaza_archivo_que_no_es_imagen() -> None:
+    from app.shared.errors.exceptions import AppException
+
+    with pytest.raises(AppException):
+        CloudinaryService._validate_image_content(b"no soy una imagen")
+
+
+@pytest.mark.asyncio
+async def test_upload_guarda_el_original_sin_transformar() -> None:
+    file = MagicMock()
+    file.content_type = "image/jpeg"
+    file.filename = "foto.jpg"
+    file.read = AsyncMock(return_value=_imagen(100, 100))
+    file.seek = AsyncMock()
+
+    with patch(
+        "app.integrations.cloudinary.cloudinary.uploader.upload",
+        return_value={"secure_url": VALIDA, "public_id": "pinodo/imagenes/abc"},
+    ) as upload:
+        await CloudinaryService.upload_image(file, "productos", _settings())
+
+    assert "transformation" not in upload.call_args.kwargs

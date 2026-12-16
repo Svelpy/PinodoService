@@ -1,9 +1,12 @@
 import asyncio
 import re
+import warnings
+from io import BytesIO
 
 import cloudinary
 import cloudinary.uploader
 from fastapi import UploadFile
+from PIL import Image, UnidentifiedImageError
 
 from app.core.config import Settings
 from app.core.logging import get_logger
@@ -11,7 +14,16 @@ from app.shared.errors.exceptions import AppException
 from app.shared.errors.codes import ErrorCode
 
 logger = get_logger(__name__)
-MAX_IMAGE_SIZE = 9 * 1024 * 1024  # 5 MB
+# Límites por imagen del plan gratuito de Cloudinary. Se comprueban antes de
+# subir para responder un error claro en lugar del de Cloudinary.
+MAX_IMAGE_SIZE_MB = 10
+MAX_IMAGE_SIZE = MAX_IMAGE_SIZE_MB * 1024 * 1024
+MAX_IMAGE_MEGAPIXELS = 25
+MAX_IMAGE_PIXELS = MAX_IMAGE_MEGAPIXELS * 1_000_000
+
+# Sin transformación entrante: Cloudinary guarda el archivo original tal como
+# se sube, para que el cliente pueda descargarlo después. La optimización se
+# aplica solo al entregar (q_auto, f_auto y tamaño en la URL).
 
 # Imágenes subidas antes de crear su registro (POST /imagenes/uploads).
 # La cuenta usa carpetas dinámicas: la carpeta (asset_folder) es independiente
@@ -75,6 +87,49 @@ class CloudinaryService:
         return re.fullmatch(pattern, url) is not None
 
     @staticmethod
+    def _validate_image_content(content: bytes) -> None:
+        """
+        Comprueba peso y megapíxeles contra los límites de Cloudinary. Pillow
+        solo lee la cabecera para obtener las dimensiones; no decodifica la
+        imagen completa.
+        """
+        if len(content) > MAX_IMAGE_SIZE:
+            size_mb = len(content) / (1024 * 1024)
+            raise AppException(
+                f"La imagen pesa {size_mb:.1f} MB y el máximo es {MAX_IMAGE_SIZE_MB} MB.",
+                400,
+                code=ErrorCode.INVALID_IMAGE,
+            )
+        try:
+            with warnings.catch_warnings():
+                # Las fotos grandes disparan el aviso de "decompression bomb" de
+                # Pillow; el límite propio se aplica a continuación.
+                warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+                with Image.open(BytesIO(content)) as image:
+                    width, height = image.size
+        except Image.DecompressionBombError:
+            raise AppException(
+                f"La imagen supera el máximo de {MAX_IMAGE_MEGAPIXELS} megapíxeles. "
+                "Expórtala con menor resolución.",
+                400,
+                code=ErrorCode.INVALID_IMAGE,
+            )
+        except (UnidentifiedImageError, OSError):
+            raise AppException(
+                "El archivo no es una imagen válida o su formato no está soportado.",
+                400,
+                code=ErrorCode.INVALID_IMAGE,
+            )
+        if width * height > MAX_IMAGE_PIXELS:
+            megapixels = width * height / 1_000_000
+            raise AppException(
+                f"La imagen tiene {megapixels:.1f} megapíxeles ({width}×{height}) y el "
+                f"máximo es {MAX_IMAGE_MEGAPIXELS}. Expórtala con menor resolución.",
+                400,
+                code=ErrorCode.INVALID_IMAGE,
+            )
+
+    @staticmethod
     async def upload_pending(file: UploadFile, settings: Settings) -> dict[str, str]:
         """Sube una imagen que todavía no pertenece a ningún registro."""
         return await CloudinaryService.upload_image(
@@ -112,8 +167,7 @@ class CloudinaryService:
         content = await file.read()
         
         try:
-            if len(content) > MAX_IMAGE_SIZE:
-                raise AppException("La imagen no puede pesar más de 5MB", 400, code=ErrorCode.INVALID_IMAGE)
+            CloudinaryService._validate_image_content(content)
             cloudinary_folder= f"{settings.CLOUDINARY_FOLDER_NAME}/{folder}"
             # Sin public_id_prefix, la carpeta también forma parte de la URL. Con
             # él, la URL usa ese prefijo y la imagen puede cambiar de carpeta

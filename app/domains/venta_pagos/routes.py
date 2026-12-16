@@ -65,7 +65,7 @@ async def get_venta_pago_audit(
     description=(
         "multipart/form-data con la imagen del comprobante (captura del QR o de "
         "la transferencia). Reemplaza la anterior. No se admiten SVG ni archivos "
-        "de más de 5 MB." + SCOPE_DESCRIPTION
+        "de más de 10 MB ni de más de 25 megapíxeles." + SCOPE_DESCRIPTION
     ),
     responses=_error_responses(400, 401, 403, 404, 422, 500),
 )
