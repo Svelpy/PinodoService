@@ -182,7 +182,34 @@ def test_inventario_pasa_filtros_y_no_choca_con_get_por_id(
     assert kwargs["codigo_barras"] == "8412345678905"
     assert kwargs["en_rebaja"] is True
     assert kwargs["bajo_minimo"] is None
+    assert kwargs["ids"] is None
     get.assert_not_awaited()
+
+
+def test_inventario_recibe_ids_repetibles(
+    route_context: tuple[TestClient, CurrentUser, MagicMock],
+) -> None:
+    client, current_user, _ = route_context
+    current_user.rol = Role.CAJERO
+    ids = [uuid4(), uuid4()]
+    page = PaginatedResponse(total=0, page=1, per_page=20, total_pages=0, data=[])
+
+    with patch.object(SkuService, "list_inventario", new=AsyncMock(return_value=page)) as service:
+        response = client.get("/skus/inventario", params=[("ids", str(i)) for i in ids])
+
+    assert response.status_code == 200
+    assert service.await_args.kwargs["ids"] == ids
+
+
+def test_inventario_rechaza_ids_invalidos(
+    route_context: tuple[TestClient, CurrentUser, MagicMock],
+) -> None:
+    client, current_user, _ = route_context
+    current_user.rol = Role.CAJERO
+
+    response = client.get("/skus/inventario", params={"ids": "no-es-uuid"})
+
+    assert response.status_code == 422
 
 
 def test_sugerir_codigo_barras_no_recibe_nada_y_devuelve_el_codigo(

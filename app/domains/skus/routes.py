@@ -94,7 +94,9 @@ async def sugerir_codigo_barras(
         "escáner; nombre busca coincidencias parciales en el nombre del producto. "
         "bajo_minimo=true devuelve los SKUs con stock igual o menor a su mínimo, "
         "sin_codigo_barras=true los que no tienen código y en_rebaja=true los que "
-        "tienen una rebaja vigente hoy."
+        "tienen una rebaja vigente hoy. ids (repetible: ?ids=A&ids=B, hasta "
+        "100) devuelve solo esos SKUs, por ejemplo para cargar un carrito "
+        "recibido por enlace; los eliminados no aparecen."
     ),
     responses=_error_responses(401, 403, 422, 500),
 )
@@ -116,6 +118,7 @@ async def list_inventario(
     bajo_minimo: Annotated[bool | None, Query()] = None,
     sin_codigo_barras: Annotated[bool | None, Query()] = None,
     en_rebaja: Annotated[bool | None, Query()] = None,
+    ids: Annotated[list[UUID] | None, Query(max_length=100)] = None,
 ) -> PaginatedResponse[SkuInventarioItem]:
     return await SkuService.list_inventario(
         db_session,
@@ -131,6 +134,7 @@ async def list_inventario(
         bajo_minimo=bajo_minimo,
         sin_codigo_barras=sin_codigo_barras,
         en_rebaja=en_rebaja,
+        ids=ids,
     )
 
 

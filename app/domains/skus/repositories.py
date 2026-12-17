@@ -231,6 +231,7 @@ class SkuRepository:
         bajo_minimo: bool | None = None,
         sin_codigo_barras: bool | None = None,
         en_rebaja: bool | None = None,
+        ids: list[UUID] | None = None,
     ) -> tuple[list[tuple[Sku, UUID, str, UUID, str, str, str]], int]:
         """
         SKUs activos de colores y productos activos, con el producto, el color y
@@ -239,12 +240,15 @@ class SkuRepository:
         codigo_barras busca la coincidencia exacta; nombre, coincidencias
         parciales en el nombre del producto sin distinguir mayúsculas.
         en_rebaja usa today para decidir si la rebaja sigue vigente.
+        ids limita el resultado a esos SKUs.
         """
         filters = [
             Sku.is_deleted.is_(False),
             ProductoColor.is_deleted.is_(False),
             Producto.is_deleted.is_(False),
         ]
+        if ids:
+            filters.append(Sku.id.in_(ids))
         if codigo_barras is not None:
             filters.append(Sku.codigo_barras == codigo_barras)
         if nombre:

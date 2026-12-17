@@ -327,6 +327,7 @@ class SkuService:
         bajo_minimo: bool | None = None,
         sin_codigo_barras: bool | None = None,
         en_rebaja: bool | None = None,
+        ids: list[UUID] | None = None,
     ) -> PaginatedResponse[SkuInventarioItem]:
         if page < 1:
             raise AppException(
@@ -366,6 +367,7 @@ class SkuService:
             bajo_minimo=bajo_minimo,
             sin_codigo_barras=sin_codigo_barras,
             en_rebaja=en_rebaja,
+            ids=list(dict.fromkeys(ids)) if ids else None,
         )
 
         items = []
